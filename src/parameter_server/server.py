@@ -159,18 +159,33 @@ class ParameterServer(ps_pb2_grpc.ParameterServerServicer):
         return response
 
 
-def serve(port: int):
+def serve(port: int, learning_rate: float = 0.01, width: int = 1):
     server = grpc.server(ThreadPoolExecutor(max_workers=10))
-    ps_pb2_grpc.add_ParameterServerServicer_to_server(ParameterServer(), server)
+    ps_pb2_grpc.add_ParameterServerServicer_to_server(
+        ParameterServer(learning_rate=learning_rate, width=width), server
+    )
     server.add_insecure_port(f"[::]:{port}")
     server.start()
     server.wait_for_termination()
 
 
-def main(port: int = 50051):
+def main(port: int | None = None, learning_rate: float | None = None, width: int | None = None):
+    """Start one server. Environment variables override omitted arguments.
+
+    PS_PORT, PS_LEARNING_RATE, and PS_WIDTH let the harness launch a process
+    without a custom command line.
+    """
+    import os
+
+    if port is None:
+        port = int(os.environ.get("PS_PORT", "50051"))
+    if learning_rate is None:
+        learning_rate = float(os.environ.get("PS_LEARNING_RATE", "0.01"))
+    if width is None:
+        width = int(os.environ.get("PS_WIDTH", "1"))
     logging.basicConfig(level=logging.INFO)
     logging.info("Starting parameter server on port %s", port)
-    serve(port)
+    serve(port, learning_rate=learning_rate, width=width)
 
 
 if __name__ == "__main__":
