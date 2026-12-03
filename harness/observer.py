@@ -17,8 +17,8 @@ OBSERVER_ID = 2**32 - 1
 
 
 class Observer:
-    def __init__(self, target: str, workload: Workload, metrics: Metrics, slowest_iteration):
-        self.client = ParameterServerClient(target=target, worker_id=OBSERVER_ID)
+    def __init__(self, target: str, workload: Workload, metrics: Metrics, slowest_iteration, manager: str | None = None):
+        self.client = ParameterServerClient(target=target, worker_id=OBSERVER_ID, manager=manager)
         self.workload = workload
         self.metrics = metrics
         self.slowest_iteration = slowest_iteration

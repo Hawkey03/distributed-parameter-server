@@ -1,9 +1,4 @@
-"""Read an experiment file, launch the cluster, run workers, scenario, and observer.
-
-The file is JSON. The fields follow Section 5.3. sync_rounds true makes
-every worker pull a round before any of them pushes, and waits for every
-push before the next round. That is the setup the Section 5.5 formula needs.
-"""
+"""Read a JSON experiment, launch the cluster, and run workers, scenario, and observer."""
 
 from __future__ import annotations
 
@@ -114,7 +109,7 @@ def run(cfg: dict) -> dict:
     stop_observer = threading.Event()
     try:
         cluster.start(cfg.get("cluster", {}).get("servers", 1))
-        target = cluster.address(0)
+        target = cluster.manager_address()
         barrier = threading.Barrier(count) if sync_rounds else None
 
         def add_worker(n: int = 1) -> str:
@@ -139,7 +134,7 @@ def run(cfg: dict) -> dict:
             )
 
         reference = make_workload(cfg, worker_id=0, worker_count=count)
-        observer = Observer(target, reference, metrics, lambda: min(w.iteration for w in workers))
+        observer = Observer(target, reference, metrics, lambda: min(w.iteration for w in workers), manager=target)
         output = cfg.get("output", {})
         every = output.get("observer_every", 0)
         if every:
@@ -194,6 +189,7 @@ def _new_worker(cfg, worker_id, worker_count, target, metrics, barrier, sync_rou
     return Worker(
         worker_id,
         target=target,
+        manager=target,
         iterations=workload.iterations,
         width=workload.width,
         workload=workload,

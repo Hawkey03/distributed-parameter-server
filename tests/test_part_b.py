@@ -139,7 +139,7 @@ def test_cluster_delay_drop_and_kill():
         cluster.link(0, 0, drop_p=0.0, delay_ms=0)
         node_id = cluster.add_server()
         assert node_id == 1
-        assert len(cluster.ownership_map()) == 1
+        assert len(cluster.ownership_map()) == 2
 
         cluster.kill(0)
         with pytest.raises((grpc.RpcError, TimeoutError)):

@@ -1,14 +1,4 @@
-"""CSV and JSON records from Section 5.7.
-
-ops.csv           one row per completed pull or push
-iterations.csv    one row per finished worker iteration
-convergence.csv   observer samples
-events.csv        scenario actions
-summary.json      latency, bytes, throughput, final distance, recovery
-
-Staleness in iterations.csv is the delay bound the worker enforced (tau).
-The server does not yet report the iteration that produced a pulled value.
-"""
+"""Section 5.7 CSV and summary.json. Staleness is the worker's tau."""
 
 from __future__ import annotations
 
@@ -180,13 +170,7 @@ def _span_seconds(pushes: list[dict]) -> float:
 
 
 def _recovery_times(pushes: list[dict], events: list[dict]) -> list[dict]:
-    """Trec from Section 5.7, for kill/add/remove events.
-
-    Throughput at time t is the number of pushes completed in (t - 1s, t].
-    The pre-fault level is the median of those 1s windows over the 5s before
-    the event. Recovery is the first later time whose window is at least
-    90 percent of that level.
-    """
+    """Seconds until push throughput returns to 90% of the pre-fault level."""
     fault_actions = {"kill_server", "kill_worker", "add_server", "add_worker", "remove_server"}
     out = []
     for event in events:

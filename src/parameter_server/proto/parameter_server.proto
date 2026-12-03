@@ -6,6 +6,44 @@ package parameter_server;
 service ParameterServer {
   rpc Pull(PullRequest) returns (PullResponse);
   rpc Push(PushRequest) returns (PushResponse);
+  // Give [begin, end) to another server. The caller then publishes the new map.
+  rpc HandOff(KeyRange) returns (Tensor);
+}
+
+// One entry per worker: the latest update from that worker applied to a range.
+message VectorClock {
+  map<uint32, uint64> tick = 1;
+}
+
+message RangeAssignment {
+  uint64 begin = 1;
+  uint64 end = 2;
+  string address = 3;
+  uint32 server_id = 4;
+}
+
+message GetMapRequest {}
+
+message GetMapResponse {
+  repeated RangeAssignment ranges = 1;
+  uint64 version = 2;
+}
+
+message RegisterRequest {
+  uint32 server_id = 1;
+  string address = 2;
+}
+
+message RegisterResponse {
+  uint64 begin = 1;
+  uint64 end = 2;
+  // Weights for [begin, end), set when this server is taking a split range.
+  Tensor weights = 3;
+}
+
+service Manager {
+  rpc GetMap(GetMapRequest) returns (GetMapResponse);
+  rpc Register(RegisterRequest) returns (RegisterResponse);
 }
 
 // Unique per worker; reused on retry so a push is applied at most once.
@@ -55,6 +93,7 @@ message PullResponse {
   // Echoed only for sparse pulls so the caller can zip keys with data.
   // Dense pulls omit this: the requested [begin, end) already implies the layout.
   repeated uint64 keys = 2 [packed = true];
+  VectorClock clock = 3;
 }
 
 message PushRequest {
@@ -69,4 +108,5 @@ message PushRequest {
 // Confirmation that the update was applied.
 message PushResponse {
   TaskId task_id = 1;
+  VectorClock clock = 2;
 }

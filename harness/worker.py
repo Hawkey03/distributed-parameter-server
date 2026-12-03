@@ -17,19 +17,8 @@ from metrics import traffic
 from workload import Workload
 
 
-# One thread or process per emulated worker. It talks to the server only
-# through ParameterServerClient. Do not construct a ParameterServer here.
-
-
 class Worker:
-    """Emulated training worker.
-
-    Own: worker_id, one client, an iteration counter, and the push handles
-    that are still outstanding.
-
-    Do not own: the server, the learning rate, or how keys and gradients are
-    sampled. Those come from the server process and the workload generator.
-    """
+    """One emulated trainer. Talks to servers only through ParameterServerClient."""
 
     def __init__(
         self,
@@ -44,9 +33,10 @@ class Worker:
         sync_rounds: bool = False,
         tau: int = 0,
         rpc_timeout_s: float | None = None,
+        manager: str | None = None,
     ):
         self.worker_id = worker_id
-        self.client = ParameterServerClient(target=target, worker_id=worker_id)
+        self.client = ParameterServerClient(target=target, worker_id=worker_id, manager=manager)
         self.iterations = iterations
         self.width = width
         self.workload = workload or Workload(iterations=iterations, width=width, worker_id=worker_id)
@@ -62,10 +52,6 @@ class Worker:
         self.stop = threading.Event()
 
     def run(self):
-        """Run iterations 1..T, then wait for any push still outstanding.
-
-        Close the client when the worker stops, including when a call fails.
-        """
         try:
             for t in range(1, self.iterations + 1):
                 if self.stop.is_set():
@@ -80,12 +66,6 @@ class Worker:
             self.client.close()
 
     def _iteration(self, t: int):
-        """One pull-compute-push cycle.
-
-        sync_rounds waits until every worker is ready to pull, then waits
-        until every push from this round has been applied. That is the
-        shared snapshot the convergence formula assumes.
-        """
         t_start = time.time_ns()
         self.iteration = t
         step = self.workload.selection(t)
@@ -134,11 +114,6 @@ class Worker:
             self.metrics.record_iteration(self.worker_id, t, t_start, time.time_ns(), self.tau)
 
     def _wait_for_iteration(self, j: int):
-        """If j >= 1, wait for the push recorded for iteration j.
-
-        A second wait on a task that already finished should not record
-        completion twice.
-        """
         if j < 1:
             return
         meta = self.pushes.get(j)
@@ -157,7 +132,6 @@ class Worker:
         del self.pushes[j]
 
     def _drain(self):
-        """Wait for every push that has been submitted but not completed."""
         for j in list(self.pushes):
             self._wait_for_iteration(j)
 
