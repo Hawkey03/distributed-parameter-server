@@ -81,7 +81,7 @@ class WorkerNode():
 
         try:
             response = self.stub.Pull(pull_request) # TODO: Check if this works, probs add a success flag
-        except Exception as e:
+        except grpc.RpcError as e:
             logger.exception(
                 "Pull RPC failed for task <%s> and target %s",
                 task_id,
