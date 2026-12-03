@@ -91,6 +91,11 @@ message WaitRequest {
 //     repeated Clock clock = 7; // Push
 // }
 
+message Error {
+    string code = 1;
+    string msg = 2;
+}
+
 message Values {
     repeated uint64 keys = 1;
     repeated double data = 2;
@@ -104,7 +109,7 @@ message Ack {
 message TaskResult {
     TaskId task_id = 1;
     bool success = 2;
-    string error = 3;
+    Error error = 3;
     oneof result {
         Values values = 4; // Pull
         Ack ack = 5; // Push

@@ -3,6 +3,7 @@ import unittest
 from generated import parameter_server_pb2 as ps_pb2
 from tests.helpers import NodeTestCase
 from types_ps import Values
+from exceptions import NotOwner, DependencyFailed, InvalidArgument
 
 
 class TestParameterServer(NodeTestCase):
@@ -86,36 +87,31 @@ class TestParameterServer(NodeTestCase):
         opts = ps_pb2.CallOptions(dependencies=[missing_dep])
 
         task = self.worker_node.push([10], [1.0], opts=opts)
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(DependencyFailed) as ctx:
             task.wait()
-        self.assertIn("DEPENDENCY_FAILED", str(ctx.exception))
 
     def test_failed_dependency_raises(self):
         bad_push = self.worker_node.push([500], [1.0])
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(NotOwner):
             bad_push.wait()
 
         opts = ps_pb2.CallOptions(dependencies=[bad_push.task_id])
 
         dependent_push = self.worker_node.push([10], [2.0], opts=opts)
 
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(DependencyFailed) as ctx:
             dependent_push.wait()
-
-        self.assertIn("DEPENDENCY_FAILED", str(ctx.exception))
 
     def test_not_owner_raises(self):
         task = self.worker_node.push([100], [1.0])
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(NotOwner) as ctx:
             task.wait()
-        self.assertIn("NOT_OWNER", str(ctx.exception))
 
     def test_invalid_argument_raises(self):
         task = self.worker_node.push([10, 11], [1.0])
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(InvalidArgument) as ctx:
             task.wait()
-        self.assertIn("INVALID_ARGUMENT", str(ctx.exception))
 
 if __name__ == "__main__":
     unittest.main()

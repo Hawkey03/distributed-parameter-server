@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from generated import parameter_server_pb2_grpc as ps_pb2_grpc
 from generated import parameter_server_pb2 as ps_pb2
-from exceptions import DependencyFailed, InvalidArgument, NotOwner
+from exceptions import ParameterServerError, DependencyFailed, InvalidArgument, NotOwner
 from types_ps import TaskTuple
 from task import Task
 
@@ -18,7 +18,7 @@ class ServerTask:
     is_push: bool = False
     event: threading.Event = field(default_factory=threading.Event)
     done: bool = False
-    error: str | None = None
+    error: ps_pb2.Error | None = None
     keys: list[int] = field(default_factory=list)
     weights: list[float] = field(default_factory=list)
     dependencies: set[TaskTuple] = field(default_factory=set)
@@ -68,7 +68,7 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServiceServicer):
         elif target.HasField("key_list"):
             return [int(k.value) for k in target.key_list.keys]
         else:
-            raise ValueError("Invalid target in request.")
+            raise InvalidArgument("Invalid target in request.")
 
     def _check_keys_ownership(self, keys: list[int]):
         key_range = self.key_range
@@ -108,14 +108,14 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServiceServicer):
                     dep_task = self.tasks.get(task_id)
 
                 if not dep_task:
-                    raise DependencyFailed(parent_task_id)
+                    raise DependencyFailed(parent_task_id, task_id, missing=True)
 
                 parent_task.dependencies.add(task_id)
                 dep_task.event.wait()
 
                 with self.task_lock:
                     if dep_task.error:
-                        raise DependencyFailed(parent_task, task_id)
+                        raise DependencyFailed(parent_task_id, task_id)
 
     # Push
     def _execute_push(self, request: ps_pb2.PushRequest, task_id: TaskTuple, task: ServerTask):
@@ -130,7 +130,7 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServiceServicer):
             target_length = len(keys) * width
             values_length = len(values)
             if values_length != target_length:
-                raise InvalidArgument(values_length, target_length)
+                raise InvalidArgument(f"Invalid values length {values_length}; expected {target_length}.")
 
             with self.lock:
                 for idx, key in enumerate(keys):
@@ -145,12 +145,16 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServiceServicer):
                 task.keys = keys
                 task.done = True
                 task.event.set()
-
-        except Exception as e:
-            # logger.error(str(e))
+        except ParameterServerError as pse:
             logger.exception("Push failed for task_id <%s>", task_id)
             with self.task_lock:
-                task.error = str(e)
+                task.error = ps_pb2.Error(code=pse.code, msg=pse.message)
+                task.done = True
+                task.event.set()
+        except Exception as e:
+            logger.exception("Push failed for task_id <%s>", task_id)
+            with self.task_lock:
+                task.error = ps_pb2.Error(code="UNHANDLED", msg=str(e))
                 task.done = True
                 task.event.set()
 
@@ -187,11 +191,16 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServiceServicer):
                 task.done = True
                 task.event.set()
 
-        except Exception as e:
-            # logger.error(str(e))
-            logger.exception("Pull failed for task <%s>", task_id)
+        except ParameterServerError as pse:
+            logger.exception("Pull failed for task_id <%s>", task_id)
             with self.task_lock:
-                task.error = str(e)
+                task.error = ps_pb2.Error(code=pse.code, msg=pse.message)
+                task.done = True
+                task.event.set()
+        except Exception as e:
+            logger.exception("Pull failed for task_id <%s>", task_id)
+            with self.task_lock:
+                task.error = ps_pb2.Error(code="UNHANDLED", msg=str(e))
                 task.done = True
                 task.event.set()
 
@@ -221,18 +230,20 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServiceServicer):
             task = self.tasks.get(task_id)
 
         if not task:
-            context.abort(grpc.StatusCode.NOT_FOUND, f"Task not found for <{task_id}>")
-            # raise ValueError(f"Task not found for <{task_id}>")
+            context.abort(grpc.StatusCode.NOT_FOUND, f"Task not found for {task_id}")
 
         remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
         is_completed = task.event.wait(timeout=remaining)
 
         with self.task_lock:
             if not is_completed or not task.done:
-                # raise TimeoutError("Yup")
-                context.abort(
-                    grpc.StatusCode.DEADLINE_EXCEEDED,
-                    f"Timed out waiting for task <{task_id}>",
+                return ps_pb2.TaskResult(
+                    task_id=request.task_id,
+                    success=False,
+                    error=ps_pb2.Error(
+                        code="TIMEOUT",
+                        msg=f"Timed out waiting for task {task_id}"
+                    )
                 )
 
             if task.error:

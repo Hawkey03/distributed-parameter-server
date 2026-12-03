@@ -3,7 +3,7 @@ import logging
 
 from generated import parameter_server_pb2_grpc as ps_pb2_grpc
 from generated import parameter_server_pb2 as ps_pb2
-from exceptions import Unavailable
+from exceptions import Unavailable, get_ps_error_from_code
 from types_ps import TaskTuple, Values
 
 logger = logging.getLogger(__name__)
@@ -30,16 +30,13 @@ class Task:
             timeout_ms=timeout_ms,
         )
         task_tuple = self.task_tuple()
-
-        try:
-            response = self.stub.Wait(request)
-        except grpc.RpcError as e:
-            logger.exception("Wait RPC failed for task <%s, %s>", task_tuple)
-            raise Unavailable(str(e)) from e
+        response = self.stub.Wait(request)
 
         if not response.success:
-            logger.error("Task <%s> failed on server: %s", task_tuple, response.error)
-            raise RuntimeError(response.error or f"Task <{task_tuple}> failed")
+            error = response.error
+            error_message = error.msg
+            logger.error("Task <%s> failed on server: %s", task_tuple, error_message)
+            raise get_ps_error_from_code(error.code, error_message)
 
         result_kind = response.WhichOneof("result")
         if result_kind == "values":
@@ -66,10 +63,12 @@ class Task:
         )
         try:
             response = self.stub.Wait(request)
-            return bool(response.success)
         except grpc.RpcError as e:
             code = e.code()
             if code == grpc.StatusCode.DEADLINE_EXCEEDED:
                 return False
-            logger.exception("Task.done() RPC failed for task <%s>", self.task_tuple())
-            raise Unavailable(str(e)) from e
+            task_tuple = self.task_tuple()
+            logger.exception("Task.done() RPC failed for task <%s>", task_tuple)
+            raise Unavailable(f"Failed to close task {task_tuple}: {e.details()}") from e
+
+        return response.success
