@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package parameter_server;
+
+service ParameterServerService {
+    rpc Push (PushRequest) returns (TaskHandle);
+    rpc Pull (PullRequest) returns (TaskHandle);
+    rpc Wait (WaitRequest) returns (TaskResult);
+}
+
+// Keys
+message Key {
+    uint64 value = 1;
+}
+
+message KeyList {
+    repeated Key keys = 1;
+}
+
+message KeyRange {
+    Key begin = 1;
+    Key end = 2;
+}
+
+message Target {
+    oneof target_type {
+        KeyRange key_range = 1;
+        KeyList key_list = 2;
+    }
+}
+
+// UIDs
+message WorkerId {
+    uint32 uid = 1;
+}
+
+message TaskId {
+    WorkerId worker_id = 1;
+    uint64 uid = 2;
+}
+
+// Clock
+message Clock {
+    WorkerId worker_id = 1;
+    uint64 value = 2;
+}
+
+message CallOptions {
+    repeated TaskId dependencies = 1; 
+    uint64 iteration = 2;
+    string consistency = 3;
+    string compress = 4;
+}
+
+// Push
+message PushRequest {
+    TaskId task_id = 1;
+    Target target = 2;
+    repeated double values = 3;
+    CallOptions opts = 5;
+}
+
+// Pull
+message PullRequest {
+    Target target = 1;
+    TaskId task_id = 2;
+    CallOptions opts = 3;
+}
+
+// Ack
+
+message TaskHandle {
+    TaskId task_id = 1;
+}
+
+// Wait
+message WaitRequest {
+    TaskId task_id = 1;
+    int32 timeout_ms = 2;
+}
+
+
+// Results
+// message TaskResult {
+//     TaskId task_id = 1;
+//     bool success = 2;
+//     string error = 3;
+//     repeated uint64 keys = 4; // Pull
+//     repeated double data = 5; // Pull
+//     uint32 width = 6; // Pull
+//     repeated Clock clock = 7; // Push
+// }
+
+message Values {
+    repeated uint64 keys = 1;
+    repeated double data = 2;
+    uint32 width = 3;
+}
+
+message Ack {
+    repeated Clock clock = 1;
+}
+
+message TaskResult {
+    TaskId task_id = 1;
+    bool success = 2;
+    string error = 3;
+    oneof result {
+        Values values = 4; // Pull
+        Ack ack = 5; // Push
+    }
+}

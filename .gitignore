@@ -218,3 +218,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project Custom
+src/parameter_server/generated/*
+!src/parameter_server/generated/__init__.py
+
+# VScode
+.vscode/
+
+# Extra Py
+.python-version
