@@ -1,16 +1,6 @@
-import sys
-from pathlib import Path
 import threading
 import grpc
 import time
-
-# harness/ is not a package. The client lives under src/.
-_SRC = Path(__file__).resolve().parents[1] / "src"
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
-_HARNESS = Path(__file__).resolve().parent
-if str(_HARNESS) not in sys.path:
-    sys.path.insert(0, str(_HARNESS))
 
 from parameter_server.client import ParameterServerClient
 from metrics import traffic

@@ -1,15 +1,6 @@
-import logging
-import sys
 import threading
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import grpc
-
-# The generated grpc file imports `parameter_server_pb2` as a top-level module.
-_GENERATED = Path(__file__).resolve().parents[1] / "generated"
-if str(_GENERATED) not in sys.path:
-    sys.path.insert(0, str(_GENERATED))
 
 import parameter_server_pb2 as ps_pb2
 import parameter_server_pb2_grpc as ps_pb2_grpc
@@ -249,42 +240,3 @@ class ParameterServer(ps_pb2_grpc.ParameterServerServicer):
                 self.weights.pop(key, None)
             self._drop_interval(begin, end)
         return ps_pb2.Tensor(width=self.width, data=flat)
-
-
-def serve(port: int, servicer: ParameterServer):
-    server = grpc.server(ThreadPoolExecutor(max_workers=10))
-    ps_pb2_grpc.add_ParameterServerServicer_to_server(servicer, server)
-    server.add_insecure_port(f"[::]:{port}")
-    server.start()
-    server.wait_for_termination()
-
-
-def main(port: int | None = None, learning_rate: float | None = None, width: int | None = None):
-    """PS_MANAGER assigns this process a key range. PS_ADVERTISE is what clients dial."""
-    import os
-
-    if port is None:
-        port = int(os.environ.get("PS_PORT", "50051"))
-    if learning_rate is None:
-        learning_rate = float(os.environ.get("PS_LEARNING_RATE", "0.01"))
-    if width is None:
-        width = int(os.environ.get("PS_WIDTH", "1"))
-    servicer = ParameterServer(learning_rate=learning_rate, width=width)
-    manager = os.environ.get("PS_MANAGER")
-    if manager:
-        channel = grpc.insecure_channel(manager)
-        stub = ps_pb2_grpc.ManagerStub(channel)
-        response = stub.Register(ps_pb2.RegisterRequest(
-            server_id=int(os.environ.get("PS_SERVER_ID", "0")),
-            address=os.environ.get("PS_ADVERTISE", f"127.0.0.1:{port}"),
-        ))
-        channel.close()
-        flat = list(response.weights.data)
-        servicer.adopt(response.begin, response.end, flat, response.weights.width or width)
-    logging.basicConfig(level=logging.INFO)
-    logging.info("Starting parameter server on port %s", port)
-    serve(port, servicer)
-
-
-if __name__ == "__main__":
-    main()

@@ -1,15 +1,8 @@
-import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import grpc
-
-# The generated grpc file imports `parameter_server_pb2` as a top-level module.
-_GENERATED = Path(__file__).resolve().parents[1] / "generated"
-if str(_GENERATED) not in sys.path:
-    sys.path.insert(0, str(_GENERATED))
 
 import parameter_server_pb2 as ps_pb2
 import parameter_server_pb2_grpc as ps_pb2_grpc

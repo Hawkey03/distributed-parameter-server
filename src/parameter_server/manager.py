@@ -7,15 +7,9 @@ move in one HandOff before the new map is published.
 
 from __future__ import annotations
 
-import sys
 import threading
-from pathlib import Path
 
 import grpc
-
-_GENERATED = Path(__file__).resolve().parents[1] / "generated"
-if str(_GENERATED) not in sys.path:
-    sys.path.insert(0, str(_GENERATED))
 
 import parameter_server_pb2 as ps_pb2
 import parameter_server_pb2_grpc as ps_pb2_grpc
@@ -94,26 +88,3 @@ class Manager(ps_pb2_grpc.ManagerServicer):
             channel.close()
         self.assignments[server_id] = (begin, mid, address)
         return mid, end, weights
-
-
-def serve(port: int, num_keys: int, servers: int):
-    from concurrent.futures import ThreadPoolExecutor
-
-    server = grpc.server(ThreadPoolExecutor(max_workers=4))
-    ps_pb2_grpc.add_ManagerServicer_to_server(Manager(num_keys, servers), server)
-    server.add_insecure_port(f"[::]:{port}")
-    server.start()
-    server.wait_for_termination()
-
-
-def main():
-    import os
-
-    port = int(os.environ.get("PS_PORT", "50061"))
-    num_keys = int(os.environ.get("PS_NUM_KEYS", "8"))
-    servers = int(os.environ.get("PS_SERVERS", "1"))
-    serve(port, num_keys, servers)
-
-
-if __name__ == "__main__":
-    main()
