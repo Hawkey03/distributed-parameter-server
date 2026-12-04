@@ -31,4 +31,10 @@ if compgen -G "proto/*.proto" > /dev/null; then
 fi
 
 echo "Environment setup complete!"
-echo "Run commands using: uv run python ..."
+if [[ "${1:-}" == "--shell" && -t 0 && -t 1 ]]; then
+    echo "Opening an activated Bash shell. Type exit to return to your previous shell."
+    exec bash --rcfile <(printf 'source %q\n' "$PWD/.venv/bin/activate") -i
+fi
+
+echo "To activate in your current terminal, run: source .venv/bin/activate"
+echo "Alternatively, run commands using: uv run python ..."

@@ -1,0 +1,48 @@
+{
+  "experiment": "x3-eventual-stragglers",
+  "seed": 3,
+  "sync_rounds": false,
+  "cluster": {
+    "servers": 4
+  },
+  "model": {
+    "num_keys": 4096,
+    "value_width": 1,
+    "learning_rate": 0.01,
+    "target": {
+      "mean": 0.0,
+      "std": 1.0
+    }
+  },
+  "access": {
+    "mode": "sparse",
+    "keys_per_iter": 64,
+    "zipf_s": 1.1,
+    "scatter": true
+  },
+  "gradient": {
+    "type": "target_diff",
+    "noise_std": 0.0
+  },
+  "scenario": [],
+  "workers": {
+    "count": 8,
+    "iterations": 40,
+    "compute_ms": {
+      "median": 10,
+      "sigma": 0.4
+    },
+    "stragglers": {
+      "fraction": 0.125,
+      "slowdown": 5
+    }
+  },
+  "consistency": {
+    "mode": "eventual",
+    "tau": 0
+  },
+  "output": {
+    "dir": "results/x3-eventual-stragglers",
+    "observer_every": 0.5
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "experiment": "x1",
+  "seed": 1,
+  "sync_rounds": true,
+  "cluster": {
+    "servers": 4
+  },
+  "consistency": {
+    "mode": "sequential",
+    "tau": 0
+  },
+  "model": {
+    "num_keys": 256,
+    "value_width": 1,
+    "learning_rate": 0.05,
+    "target": {
+      "mean": 0.0,
+      "std": 1.0
+    }
+  },
+  "workers": {
+    "count": 4,
+    "iterations": 8,
+    "compute_ms": {
+      "median": 1,
+      "sigma": 0.01
+    },
+    "stragglers": {
+      "fraction": 0.0,
+      "slowdown": 1
+    }
+  },
+  "access": {
+    "mode": "dense",
+    "range_size": 256
+  },
+  "gradient": {
+    "type": "target_diff",
+    "noise_std": 0.0
+  },
+  "scenario": [],
+  "output": {
+    "dir": "results/x1",
+    "observer_every": 0.2
+  }
+}

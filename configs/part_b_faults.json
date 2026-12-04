@@ -1,0 +1,28 @@
+{
+  "experiment": "faults",
+  "seed": 2,
+  "sync_rounds": false,
+  "rpc_timeout_s": 3,
+  "cluster": { "servers": 1 },
+  "consistency": { "mode": "sequential", "tau": 0 },
+  "model": {
+    "num_keys": 16,
+    "value_width": 1,
+    "learning_rate": 0.01,
+    "target": { "mean": 0.0, "std": 0.0 }
+  },
+  "workers": {
+    "count": 2,
+    "iterations": 20,
+    "compute_ms": { "median": 30, "sigma": 0.1 },
+    "stragglers": { "fraction": 0.0, "slowdown": 1 }
+  },
+  "access": { "mode": "sparse", "keys_per_iter": 4, "zipf_s": 1.1, "scatter": true },
+  "gradient": { "type": "fixed", "noise_std": 0.0 },
+  "scenario": [
+    { "at": { "time_s": 0.15 }, "action": "delay_link", "a": 0, "b": 0, "ms": 30, "jitter_ms": 5 },
+    { "at": { "time_s": 0.4 }, "action": "drop_link", "a": 0, "b": 0, "p": 0.2 },
+    { "at": { "iteration": 3 }, "action": "kill_worker", "target": 1 }
+  ],
+  "output": { "dir": "results/faults", "observer_every": 0.2 }
+}
