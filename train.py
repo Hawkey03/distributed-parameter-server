@@ -1,14 +1,5 @@
-# from harness.cluster import Cluster
-# from src.parameter_server.client import ParameterServerClient
-
-import sys
-from pathlib import Path
-
-root = Path(__file__).resolve().parent
-sys.path[:0] = [str(root / "src"), str(root / "src" / "generated"), str(root / "harness")]
-
-from cluster import Cluster
-from parameter_server.client import ParameterServerClient
+from harness.cluster import Cluster
+from src.parameter_server.client import ParameterServerClient
 
 servers = 5
 keys = 100

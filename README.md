@@ -62,18 +62,12 @@ That config is two workers, one server, dense updates, and the closed-form dista
 
 You choose the server count. The loop does not.
 
-`num_keys` has to be at least `servers`. The import path has to include `src`, `src/generated`, and `harness`, because the generated gRPC file imports `parameter_server_pb2` by its bare name.
+`num_keys` has to be at least `servers`. `make setup-env` installs this repo into the venv, so the imports below work with no `sys.path` edits.
 
 Save this as `train.py` in the repo root and run `uv run python train.py`. Change `servers` to whatever you want.
 
 ```python
-import sys
-from pathlib import Path
-
-root = Path(__file__).resolve().parent
-sys.path[:0] = [str(root / "src"), str(root / "src" / "generated"), str(root / "harness")]
-
-from cluster import Cluster
+from harness.cluster import Cluster
 from parameter_server.client import ParameterServerClient
 
 servers = 2
