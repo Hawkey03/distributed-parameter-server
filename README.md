@@ -58,6 +58,12 @@ uv run python harness/driver.py configs/part_b_oracle.json
 
 That config is two workers, one server, dense updates, and the closed-form distance check. Results land in `results/oracle/`. `configs/part_b_faults.json` is the delay, drop, and kill run.
 
+The current implementation can only x1-x3 experiment sets discussed in section 5.8 which can all be found under configs and can be ran with the following command:
+
+```bash
+make run-experiments
+```
+
 ## Your own training loop
 
 You choose the server count. The loop does not.

@@ -1,0 +1,48 @@
+{
+  "experiment": "x2-6",
+  "seed": 2,
+  "sync_rounds": false,
+  "consistency": {
+    "mode": "sequential",
+    "tau": 0
+  },
+  "model": {
+    "num_keys": 4096,
+    "value_width": 1,
+    "learning_rate": 0.01,
+    "target": {
+      "mean": 0.0,
+      "std": 1.0
+    }
+  },
+  "workers": {
+    "count": 8,
+    "iterations": 40,
+    "compute_ms": {
+      "median": 5,
+      "sigma": 0.2
+    },
+    "stragglers": {
+      "fraction": 0.0,
+      "slowdown": 1
+    }
+  },
+  "access": {
+    "mode": "sparse",
+    "keys_per_iter": 64,
+    "zipf_s": 1.1,
+    "scatter": true
+  },
+  "gradient": {
+    "type": "target_diff",
+    "noise_std": 0.0
+  },
+  "scenario": [],
+  "cluster": {
+    "servers": 6
+  },
+  "output": {
+    "dir": "results/x2-6",
+    "observer_every": 0.5
+  }
+}
